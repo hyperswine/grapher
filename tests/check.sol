@@ -1,7 +1,8 @@
 #!/usr/bin/env sol
 # Native feature tests, exact reference plotChecks and expected compiler refusals.
+Unix = use "sol/lib/unix".
 S = use "support".
-J = use "sol/lib/json".
+J = use "std/jsondoc".
 P = use "sol/lib/proc".
 
 reference points = Str.join "\n" (List.map (fn row -> y = 10 - row;
@@ -54,9 +55,9 @@ negative scratch item =
 
 runChecks u =
   _ = S.ensureRoot Unit;
-  _ = S.command ["/bin/mkdir","-p","evidence"] 0;
+  _ = S.need (Unix.mkdirParents "evidence");
   # Remove any earlier successful report before starting a fresh run.
-  _ = S.command ["/bin/rm","-f","evidence/cli-results.json"] 0;
+  _ = S.need (Unix.removeIfExists "evidence/cli-results.json");
   runtime = S.command ["./build/grapher","test"] 0;
   _ = S.writeText "evidence/cli-runtime.log" runtime;
   _ = S.need (IO.stdoutText runtime);
@@ -91,4 +92,4 @@ runChecks u =
     ("checks",J.JArr (List.map (fn name -> J.JObj [("name",J.JStr name),("passed",J.JBool True)]) checks))]);
   print "PASS: 25 runtime, 12 compiler refusal, 1 runtime contract refusal, 9 CLI integration checks (Sol)".
 
-> runChecks Unit.
+>! runChecks Unit.

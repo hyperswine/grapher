@@ -2,9 +2,11 @@
 # Sol owns the QOS process group. A panic/abort/Ctrl-C sweeps its ProcessJob.
 # The shell only connects descriptors; all test sequencing and assertions live
 # here. Exact evdev records are emitted as Bytes through a bounded pipeline.
+Fifo = use "sol/lib/fifo".
+Unix = use "sol/lib/unix".
 S = use "support".
 P = use "sol/lib/proc".
-J = use "sol/lib/json".
+J = use "std/jsondoc".
 Frames = use "framecore".
 
 waitLine : String -> String -> Int -> (tries : Int | measure tries) -> Int .
@@ -18,13 +20,9 @@ waitLine log needle offset tries =
   else _ = sleepMs 100; waitLine log needle offset (tries - 1).
 
 event code value = S.need (Bytes.fromList
-  (List.map (fn n -> 0) (List.range 1 16) + [1,0,code%256,Num.floor (code/256.0),value,0,0,0])).
+  (List.map (fn n -> 0) (List.range 1 16) + [1,0,code%256,code/256,value,0,0,0])).
 key fifo code =
-  bytes = Bytes.concat [event code 1,event code 0];
-  stage = P.spec ["/bin/sh","-c","cat > \"$1\"","grapher-key",fifo];
-  PipelineResult code statuses stdout stderr = S.need (Proc.pipeline
-    (PipelineSpec [stage] (PipeBytes bytes) (PipeCapture 1024) (PipeCapture 4096) 5000 PipeFail));
-  _ = S.check "failed to deliver key event" (code == 0 and statuses == [0]);
+  _ = S.need (Fifo.write 5000 fifo (Bytes.concat [event code 1,event code 0]));
   sleepMs 300.
 
 waitCapture : String -> (tries : Int | measure tries) -> Bytes .
@@ -36,8 +34,8 @@ waitCapture path tries = case S.tryReadBytes path of
 
 shot root fifo log offset number name =
   source = "/private/tmp/qos-shell-{number}.ppm";
-  ProcessResult present out err = S.observed ["/bin/test","-e",source];
-  _ = S.check "existing snapshot: {source}" (present == 1);
+  present = S.need (Unix.existsNow source);
+  _ = S.check "existing snapshot: {source}" (not present);
   _ = key fifo 4025;
   next = waitLine log "shell: snapshot {number}" offset 300;
   bytes = waitCapture source 100;
@@ -61,7 +59,7 @@ exercise root fifo log job =
   offset0 = waitLine log "shell: Main Profile ready" 0 300;
   _ = key fifo 107;
   _ = key fifo 28;
-  offset1 = waitLine log "shell: open grapher" offset0 300;
+  offset1 = waitLine log "shell: open /apps/grapher.qa" offset0 300;
   _ = sleepMs 800;
   (offset2,initial) = shot root fifo log offset1 1 "parabola";
   first = S.passed "desktop launched installed Grapher and captured parabola";
@@ -108,8 +106,9 @@ exercise root fifo log job =
 
 runGui u =
   _ = S.ensureRoot Unit;
-  _ = S.command ["/bin/mkdir","-p","evidence"] 0;
-  _ = S.command ["/bin/rm","-f","evidence/desktop-results.json","evidence/frame-results.json"] 0;
+  _ = S.need (Unix.mkdirParents "evidence");
+  _ = S.need (Unix.removeIfExists "evidence/desktop-results.json");
+  _ = S.need (Unix.removeIfExists "evidence/frame-results.json");
   _ = List.map (fn name -> S.need (Env.unset name))
     ["FPR_HOME","FPR_PATH","FPR_FOREIGN","FPRISC_ROOT","FPR_DISK","FPR_DISK_LOCK_FD","FPR_EVDEV"];
   root = S.need (IO.cwd Unit);
@@ -119,18 +118,15 @@ runGui u =
   log = "{root}/evidence/desktop.log";
   _ = print (S.command ["qos","disk","create",disk] 0);
   _ = print (S.command ["qos","install","{root}/desktop/build/grapher.qa",disk] 0);
-  _ = S.command ["/usr/bin/mkfifo",fifo] 0;
+  _ = S.need (Fifo.create fifo);
   # Holding descriptor 3 read/write avoids FIFO writer-open races. It is
   # inherited inside the owned process group and closes with that group.
-  stage = P.withEnv "FPR_PORT" "0" (P.withEnv "FPR_EVDEV" fifo (P.inDir scratch (P.spec ["/bin/sh","-c",
-    "exec > \"$2\" 2>&1; exec 3<> \"$1\"; exec qos run \"$3\"",
-    "grapher-desktop",fifo,log,disk])));
-  job = S.need (Proc.start (PipelineSpec [stage] (PipeBytes (Bytes.empty Unit))
-    (PipeCapture 1024) (PipeCapture 4096) 180000 PipeFail));
+  stage = P.withEnv "FPR_PORT" "0" (P.withEnv "FPR_EVDEV" fifo (P.inDir scratch (P.spec ["qos","run",disk])));
+  job = S.need (P.startLoggedWithFifo log fifo (P.withTimeout 180000 stage));
   # The log is created by the child; give it a bounded chance to appear.
   _ = sleepMs 300;
   checks = exercise root fifo log job;
-  _ = Frames.run Unit;
+  _ = Frames.checkFrames Unit;
   _ = S.report "evidence/desktop-results.json" (J.JObj [
     ("passed",J.JBool True), ("sdk",J.JStr "QOS Portable 0.2.0"), ("runner",J.JStr "Sol"),
     ("checks",J.JArr (List.map J.JStr checks)),
@@ -138,4 +134,4 @@ runGui u =
       ["parabola","wave","empty","custom","no-grid","stars"]))]);
   print "PASS: 8 graphical workflow checks and 6 rendered-frame checks (Sol)".
 
-> runGui Unit.
+>! runGui Unit.

@@ -1,6 +1,7 @@
 #!/usr/bin/env sol
+Unix = use "sol/lib/unix".
 S = use "support".
 Frames = use "framecore".
-> _ = S.ensureRoot Unit;
-  _ = S.command ["/bin/rm","-f","evidence/frame-results.json"] 0;
-  Frames.run Unit.
+>! _ = S.ensureRoot Unit;
+  _ = S.need (Unix.removeIfExists "evidence/frame-results.json");
+  Frames.checkFrames Unit.
