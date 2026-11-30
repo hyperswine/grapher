@@ -1,6 +1,6 @@
 # Grapher
 
-A small FP-RISC CLI and QOS desktop application that plots **`Vector (I32, I32)`** points. Built and tested on macOS ARM64 using Homebrew FP-RISC 0.12.0 and QOS Portable 0.2.0, with the original compiler and OS source checkouts absent.
+A small FP-RISC CLI, QOS desktop application, and native macOS app that plots **`Vector (I32, I32)`** points. The original CLI and QOS builds were tested on macOS ARM64 using Homebrew FP-RISC 0.12.0 and QOS Portable 0.2.0, with the original compiler and OS source checkouts absent.
 
 ![Grapher showing the parabola](evidence/grapher-parabola.png)
 
@@ -28,6 +28,29 @@ From this directory:
 The launcher builds the native CLI when its sources change. The desktop command builds `desktop/build/grapher.qa`, creates `build/grapher.disk` on first use, installs Grapher, and launches the installed QOS desktop. Select **Grapher** and press Enter; End selects its tile on this dedicated disk. Escape returns to the desktop; Q quits from home.
 
 The apps use the fixed inclusive viewport **x = -20..20, y = -10..10**. The CLI accepts the full I32 parser range and clips offscreen points. Its parser also accepts I32 hexadecimal bit patterns. Desktop editing is bounded to the visible viewport.
+
+## Native macOS app
+
+Build with Xcode Command Line Tools and an FP-RISC compiler that supports
+`fpr build --embed`. If your default `fpr` is older, set `FPR` to a compatible
+compiler and `FPR_HOME` to its library root.
+
+```sh
+./grapher native                        # build and open FP-RISC Grapher.app
+./grapher native-build                  # build the bundle without opening it
+./grapher native-check                  # test the linked runtime and plot rendering
+```
+
+The window has a sample sidebar and a point inspector. Click the plot or use
+the steppers to pick a coordinate, then choose **Add Point**. The toolbar toggles
+the grid and connecting lines, restores the sample, or clears the plot. Points
+and display options last for the session.
+
+The app bundle links the FP-RISC runtime in-process. FP-RISC owns the sample,
+cursor, points, and display options, using the same I32 point library as the
+CLI and QOS app. SwiftUI renders immutable snapshots and sends input over the
+same callback pattern used by QRepo Editor. The app needs neither QOS nor a
+running FP-RISC executable once it has been built.
 
 ## Desktop controls
 

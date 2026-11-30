@@ -4,6 +4,9 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$ROOT"
 case "${1:-test}" in
   test) exec make --no-print-directory -s test ;;
+  native) app=$("$ROOT/native/build.sh"); exec open "$app" ;;
+  native-build) exec "$ROOT/native/build.sh" ;;
+  native-check) exec "$ROOT/native/check.sh" ;;
   desktop) exec make --no-print-directory -s desktop ;;
   gui-check) exec make --no-print-directory -s gui-check ;;
   frame-check) exec make --no-print-directory -s frame-check ;;

@@ -1,0 +1,70 @@
+unsafe extbase.
+
+J = use "std/jsondoc".
+L = use "std/list".
+P = use "../lib/points".
+
+Host.next : Unit -> Result String String .
+Host.emit : String -> Unit .
+
+xmin = -20.
+xmax = 20.
+ymin = -10.
+ymax = 10.
+
+initial =
+  { kind = 0, points = Vec.toList (P.sample 0), x = 0, y = 0, grid = True,
+    connected = True, notice = "" }.
+
+pick kind m =
+  { m | kind = kind, points = Vec.toList (P.sample kind), connected = kind != 2, notice = "" }.
+
+cursor x y m =
+  { m | x = Int.min xmax (Int.max xmin x), y = Int.min ymax (Int.max ymin y), notice = "" }.
+
+text key value = case J.get key value of Ok (J.JStr s) -> s | _ -> "".
+
+update event m = case text "event" event of
+    "sample" ->
+      (case J.get "sample" event of
+        Ok (J.JNum kind) -> if kind >= 0 and kind <= 2 and kind != m.kind then pick kind m else m
+      | _ -> m)
+  | "cursor" ->
+      (case (J.get "x" event, J.get "y" event) of
+        (Ok (J.JNum x), Ok (J.JNum y)) -> cursor x y m
+      | _ -> m)
+  | "nudge" ->
+      (case (J.get "x" event, J.get "y" event) of
+        (Ok (J.JNum dx), Ok (J.JNum dy)) -> cursor (m.x + Int.min 1 (Int.max -1 dx)) (m.y + Int.min 1 (Int.max -1 dy)) m
+      | _ -> m)
+  | "add" ->
+      if P.contains m.x m.y m.points then { m | notice = "That coordinate already has a point." }
+      else { m | points = L.append m.points [P.point m.x m.y], notice = "Added ({m.x}, {m.y})." }
+  | "remove" ->
+      (case m.points of Nil -> m
+      | _ -> { m | points = L.take (Int.max 0 (L.length m.points - 1)) m.points, notice = "Removed the last point." })
+  | "clear" -> { m | points = Nil, notice = "All points cleared." }
+  | "reset" -> { (pick m.kind m) | notice = "Restored {P.name m.kind}." }
+  | "grid" -> { m | grid = not m.grid }
+  | "connect" -> { m | connected = not m.connected }
+  | _ -> m.
+
+xy x y = J.JObj [("x", J.JNum x), ("y", J.JNum y)].
+pointView p = (x, y) = P.coordinates p; xy x y.
+sampleView kind = J.JObj [("id", J.JNum kind), ("name", J.JStr (P.name kind))].
+
+render m = Host.emit (J.render (J.JObj
+  [("sample", J.JNum m.kind), ("samples", J.JArr (L.map sampleView [0, 1, 2])),
+   ("points", J.JArr (L.map pointView m.points)), ("cursor", xy m.x m.y),
+   ("xMin", J.JNum xmin), ("xMax", J.JNum xmax), ("yMin", J.JNum ymin), ("yMax", J.JNum ymax),
+   ("grid", J.JBool m.grid), ("connected", J.JBool m.connected),
+   ("canAdd", J.JBool (not (P.contains m.x m.y m.points))), ("notice", J.JStr m.notice)])).
+
+step m = case Host.next Unit of
+    Err _ -> (False, m)
+  | Ok line ->
+      next = case J.parse line of Ok event -> update event m | Err _ -> m;
+      _ = render next;
+      (True, next).
+
+main = _ = render initial; _ = Sys.loop initial step; 0.
