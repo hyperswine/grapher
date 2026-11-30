@@ -24,8 +24,9 @@ swiftc -swift-version 6 -parse-as-library -module-cache-path "$scratch/swift-cac
     native/Transport.swift native/Grapher.swift -o "$scratch/FPRGrapher"
 
 app="$output/FP-RISC Grapher.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 install -m 644 native/Info.plist "$app/Contents/Info.plist"
+install -m 644 native/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 install -m 755 "$scratch/FPRGrapher" "$app/Contents/MacOS/FPRGrapher"
 library="$app/Contents/Frameworks/libGrapher.dylib"
 install -m 755 "$scratch/libGrapher.dylib" "$library"
