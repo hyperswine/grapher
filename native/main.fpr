@@ -1,4 +1,4 @@
-unsafe extbase.
+profile extbase.
 
 J = use "std/jsondoc".
 L = use "std/list".
