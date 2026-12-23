@@ -32,4 +32,6 @@ library="$app/Contents/Frameworks/libGrapher.dylib"
 install -m 755 "$scratch/libGrapher.dylib" "$library"
 codesign --force --sign - "$library" >&2
 codesign --force --sign - "$app" >&2
+# Mark the bundle as updated after replacing its resources.
+touch "$app"
 printf '%s\n' "$app"
