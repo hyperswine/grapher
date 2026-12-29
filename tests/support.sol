@@ -21,12 +21,7 @@ writeText path text = Project.writeText path text.
 report path value = writeText path "{J.pretty value}\n".
 hasAny words text = List.any (fn word -> Str.contains (Str.lower word) (Str.lower text)) words.
 
-tryReadBytes path = case Stream.openRead path 65536 of
-    Err why -> Err why
-  | Ok reader ->
-      (result, reader2) = Stream.foldChunks (fn chunks bytes -> bytes :: chunks) [] reader;
-      closed = Stream.closeRead reader2;
-      case closed of
-        Err why -> Err why
-      | Ok u -> mapOk (fn chunks -> Bytes.concat (List.rev chunks)) result.
+tryReadBytes path = Stream.openRead path 65536 |>? (fn reader ->
+  (result, reader2) = Stream.foldChunks (fn chunks bytes -> bytes :: chunks) [] reader;
+  Stream.closeRead reader2 |>? (fn _ -> mapOk (fn chunks -> Bytes.concat (List.rev chunks)) result)).
 fileBytes path = Project.readBytesNow path.
