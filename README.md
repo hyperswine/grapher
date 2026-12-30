@@ -113,3 +113,7 @@ The GUI test owns its QOS process group through `Proc.start`/`Proc.wait`; Sol cl
 | `tests/support.sol` | Shared assertions, process execution, byte I/O and JSON reports |
 
 The native CLI is `build/grapher`; the desktop archive is `desktop/build/grapher.qa`. The project scripts require the Homebrew `fpr`/`sol` commands, Make and Xcode Command Line Tools. The QOS formula's own wrapper still uses its bundled Python dependency and supplies its matched LLVM/lld tools. Generated binaries, disks and Sol cache/state are ignored by Git.
+
+## Scripting
+
+Scripts around this project (build, test, release and other tooling) are written in [Sol](https://github.com/hyperswine/fprisc), the scripting language of the FP-RISC toolchain, and run with `sol script.sol`. Write new scripts in Sol only: no new Bash or Python scripts.
