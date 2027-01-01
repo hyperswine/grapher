@@ -1,12 +1,14 @@
 #!/usr/bin/env sol
+
 # Native feature tests, exact reference plotChecks and expected compiler refusals.
+
 Unix = use "sol/lib/unix".
 S = use "support".
 J = use "std/jsondoc".
 P = use "sol/lib/proc".
 
-reference points = Str.join "\n" (List.map (fn row -> y = 10 - row;
-  Str.join "" (List.map (fn x ->
+reference points = String.join "\n" (List.map (fn row -> y = 10 - row;
+  String.join "" (List.map (fn x ->
     if List.any (fn p -> p == (x,y)) points then "*"
     else if x == 0 and y == 0 then "+" else if x == 0 then "|"
     else if y == 0 then "-" else " ") (List.range -20 20))) (List.range 0 20)).
@@ -14,17 +16,17 @@ reference points = Str.join "\n" (List.map (fn row -> y = 10 - row;
 plotCase index points =
   args = List.map (fn p -> (x,y) = p; "{x},{y}") points;
   output = S.command (["./build/grapher", "plot"] + args) 0;
-  newline = Str.find 10 output;
+  newline = String.find 10 output;
   _ = S.check "plot header absent" (newline >= 0);
-  header = Str.slice output 0 newline;
-  chart = Str.slice output (newline + 1) (Str.len output);
-  _ = S.check "wrong point count in {header}" (Str.contains "{List.len points} I32 points" header);
+  header = String.slice output 0 newline;
+  chart = String.slice output (newline + 1) (String.len output);
+  _ = S.check "wrong point count in {header}" (String.contains "{List.len points} I32 points" header);
   _ = S.check "ASCII plot differs from independent reference: case {index}" (chart == "{reference points}\n");
   S.passed "ASCII plot matches independent reference: case {index}".
 
 badPoint token =
   output = S.command ["./build/grapher", "plot", token] 2;
-  _ = S.check "missing invalid-point diagnostic" (Str.contains "grapher:" output);
+  _ = S.check "missing invalid-point diagnostic" (String.contains "grapher:" output);
   S.passed "CLI rejects malformed/out-of-range point: {token}".
 
 negatives = [
@@ -61,14 +63,14 @@ runChecks u =
   runtime = S.command ["./build/grapher","test"] 0;
   _ = S.writeText "evidence/cli-runtime.log" runtime;
   _ = S.need (IO.stdoutText runtime);
-  _ = S.check "native checks did not complete" (Str.contains "25 runtime checks passed" runtime);
+  _ = S.check "native checks did not complete" (String.contains "25 runtime checks passed" runtime);
   first = S.passed "25 native runtime language checks";
   fixtures = [[],[(0,0)],[(-20,10),(20,-10),(1,1)],
     [(0,0),(0,0),(2147483647,-2147483648),(-21,11)]];
   plotChecks = List.map (fn item -> (index,points) = item; plotCase index points)
     (List.zip (List.range 1 4) fixtures);
   invalid = List.map badPoint ["bad","1,2,3","1,","4294967296,0"];
-  _ = S.check "unknown command lacks usage" (Str.contains "usage:" (S.command ["./build/grapher","unknown"] 2));
+  _ = S.check "unknown command lacks usage" (String.contains "usage:" (S.command ["./build/grapher","unknown"] 2));
   unknown = S.passed "unknown command exits 2";
   scratch = tempDir "grapher-negative-sol";
   refused = List.map (negative scratch) negatives;
@@ -78,10 +80,10 @@ runChecks u =
   _ = S.need (P.output (Proc.runNow build));
   violation = S.command ["./build/contract-violation"] 1;
   _ = S.check "refinement failure lacks expected diagnostic"
-    (Str.contains "precondition violated" violation and Str.contains "n > 0" violation);
+    (String.contains "precondition violated" violation and String.contains "n > 0" violation);
   _ = S.writeText "evidence/contract-violation.log" violation;
   contract = S.passed "runtime refuses a violated refinement contract";
-  compiler = Str.trim (S.command ["fpr","--version"] 0);
+  compiler = String.trim (S.command ["fpr","--version"] 0);
   checks = [first] + plotChecks + invalid + [unknown] + refused + [contract];
   _ = S.report "evidence/cli-results.json" (J.JObj [
     ("runtimeChecks",J.JNum 25), ("negativeCompilerChecks",J.JNum (List.len negatives)),

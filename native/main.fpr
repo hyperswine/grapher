@@ -13,11 +13,11 @@ ymin = -10.
 ymax = 10.
 
 initial =
-  { kind = 0, points = Vec.toList (P.sample 0), x = 0, y = 0, grid = True,
+  { kind = 0, points = Vector.Lin.toList (P.sample 0), x = 0, y = 0, grid = True,
     connected = True, notice = "" }.
 
 pick kind m =
-  { m | kind = kind, points = Vec.toList (P.sample kind), connected = kind != 2, notice = "" }.
+  { m | kind = kind, points = Vector.Lin.toList (P.sample kind), connected = kind != 2, notice = "" }.
 
 cursor x y m =
   { m | x = Int.min xmax (Int.max xmin x), y = Int.min ymax (Int.max ymin y), notice = "" }.

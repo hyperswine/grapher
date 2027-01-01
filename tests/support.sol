@@ -19,7 +19,7 @@ command argv expected =
 writeText path text = Project.writeText path text.
 
 report path value = writeText path "{J.pretty value}\n".
-hasAny words text = List.any (fn word -> Str.contains (Str.lower word) (Str.lower text)) words.
+hasAny words text = List.any (fn word -> String.contains (String.lower word) (String.lower text)) words.
 
 tryReadBytes path = Stream.openRead path 65536 |>? (fn reader ->
   (result, reader2) = Stream.foldChunks (fn chunks bytes -> bytes :: chunks) [] reader;

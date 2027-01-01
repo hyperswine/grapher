@@ -5,10 +5,10 @@ List = use "std/list".
 Math = use "std/math".
 P = use "../lib/points".
 
-init = ({kind = 0, points = Vec.toList (P.sample 0), cx = 0, cy = 0, grid = True}, Nil).
+init = ({kind = 0, points = Vector.Lin.toList (P.sample 0), cx = 0, cy = 0, grid = True}, Nil).
 
 choose kind m =
-  ({m | kind = kind, points = Vec.toList (P.sample kind)}, [D.Log "grapher: dataset {P.name kind}"]).
+  ({m | kind = kind, points = Vector.Lin.toList (P.sample kind)}, [D.Log "grapher: dataset {P.name kind}"]).
 
 update (D.Key k) m | k == D.keySpace = choose ((m.kind + 1) % 3) m.
 update (D.Key k) m | k == D.key1 = choose 0 m.
@@ -49,9 +49,9 @@ square cw ch ps m x y =
 
 # The public plotting function consumes a genuine linear tuple vector.
 # Only the renderer's immutable list snapshot survives the call.
-plot : Int -> Int -> _ -> Vector (I32, I32) -> _ .
+plot : Int -> Int -> _ -> Vector 1 (I32, I32) -> _ .
 plot cw ch m points =
-  ps = Vec.toList points;
+  ps = Vector.Lin.toList points;
   S.Box [S.Col, S.W (cw * 41), S.H (ch * 21)]
     (List.map (fn row -> y = 10 - row;
       S.Box [S.Row, S.H ch] (List.map (fn x -> square cw ch ps m x y) (List.range -20 20))) (List.range 0 20)).
@@ -69,7 +69,7 @@ view viewport m =
        [label 30 ink "Grapher", label 12 accent "THE INTEGER FIELD"],
      S.Box [S.H 20] [label 14 muted "A small 2D point explorer. Pick a curve, then make it yours."],
      S.Box [S.H 20] [label 15 accent caption],
-     S.Box [S.Row, S.Gap 8] [yaxis, plot cw ch m (Vec.fromList m.points)],
+     S.Box [S.Row, S.Gap 8] [yaxis, plot cw ch m (Vector.Lin.fromList m.points)],
      S.Box [S.Row, S.H 20]
        [S.Box [S.W 48] Nil, S.Box [S.W (cw * 10)] [label 12 muted "-20"],
         S.Box [S.W (cw * 10)] [label 12 muted "-10"], S.Box [S.W (cw * 10)] [label 12 muted "0"],

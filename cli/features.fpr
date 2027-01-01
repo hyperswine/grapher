@@ -10,14 +10,14 @@ Bytes = use "std/binary".
 
 Envelope a = Type (Payload a | Empty).
 Request = Type (Translate Int Int (List (I32, I32)) | Stop).
-Model = {zoom : Int, label : String}.
+Model = Record {zoom : Int, label : String}.
 
 expect name yes = if yes then _ = print "PASS  {name}"; 1
   else _ = Sys.stderr "FAIL  {name}\n"; Sys.exit 1.
 
 identity : a -> a .
 identity x = x.
-ownedIdentity : Vector a -> Vector a .
+ownedIdentity : Vector 1 a -> Vector 1 a .
 ownedIdentity x = x.
 total (s : Add) xs = listFold (fn x acc -> acc + x) s.zero xs.
 
@@ -39,7 +39,7 @@ requireOk r = case r of Ok x -> x | Err why -> error why.
 isError result = case result of Err why -> True | Ok value -> False.
 
 # A finite service protocol, correlated replies, checked send and explicit stop.
-worker : Int -> Unit .
+worker : Self (Actor (Int, List (I32, I32)), Int, Request) -> Unit .
 worker self =
   _ = Sys.loop 0 (turn self);
   Unit.
@@ -48,14 +48,14 @@ turn self requests =
   (from, id, request) = message;
   case request of
     Translate dx dy ps ->
-      translated = Vec.toList (P.shift dx dy (Vec.fromList ps));
+      translated = Vector.Lin.toList (P.shift dx dy (Vector.Lin.fromList ps));
       _ = requireOk (A.reply (from, id) translated);
       (True, requests + 1)
   | Stop -> _ = requireOk (A.reply (from, id) Nil); (False, requests).
 
 actorTests : Unit -> Int .
 actorTests u =
-  me = myself 0;
+  me = myself Unit;
   service = A.spawnWith (A.Dynamic 2) worker;
   ps = [P.point -2 3, P.point 4 -5];
   answer = requireOk (A.callWithin 2000 me service (Translate 3 -2 ps));
@@ -65,7 +65,7 @@ actorTests u =
   stopped = requireOk (A.callWithin 2000 me service Stop);
   b = expect "actors: explicit shutdown acknowledged" (stopped == Nil);
   _ = kill service;
-  c = expect "actors: dead receiver returns Err" (isError (send service 1));
+  c = expect "actors: dead receiver returns Err" (isError (A.callWithin 2000 me service Stop));
   batch = requireOk (Task.mapBoundedWithin 2000 2 (fn n -> n * n) [4, 1, 3, 2]);
   d = expect "actors: bounded parallel work preserves input order" (batch == [16, 1, 9, 4]);
   a + b + c + d + e.
@@ -73,12 +73,12 @@ actorTests u =
 run : Unit -> Unit .
 run u =
   _ = print "Grapher / installed FP-RISC language checks";
-  a = expect "I32: signed wrap and explicit conversion" (I32.str (I32.trunc 2147483647 + I32.trunc 1) == "-2147483648");
-  b = expect "I32: bit operations" (I32.popcnt (I32.trunc 15) == 4 and I32.hex (I32.shl (I32.trunc 1) 31) == "80000000");
+  a = expect "I32: signed wrap and explicit conversion" (I32.str (I32.truncN 2147483647 + I32.truncN 1) == "-2147483648");
+  b = expect "I32: bit operations" (I32.popcnt (I32.truncN 15) == 4 and I32.hex (I32.shl (I32.truncN 1) 31) == "80000000");
   c = expect "I32: parser reports invalid input" (isError (I32.parse "12x"));
   d = expect "polymorphism: one identity, two concrete types" (identity 42 == 42 and identity "point" == "point");
   e = expect "parameterized ADT and exhaustive pattern matching" (case Payload (P.point 2 -3) of Payload p -> p == P.point 2 -3 | Empty -> False);
-  f = expect "signature/structure specialization: Add over Int and String" (total Int [1,2,3] == 6 and total Str ["x",",","y"] == "x,y");
+  f = expect "signature/structure specialization: Add over Int and String" (total Int [1,2,3] == 6 and total String ["x",",","y"] == "x,y");
   original = {zoom = 1, label = "plot"};
   fresh = {original | zoom = 2};
   g = expect "records: immutable update" (fresh.zoom == 2 and original.zoom == 1);
@@ -93,17 +93,17 @@ run u =
   offset = 7;
   closure = fn n -> n + offset;
   m = expect "closures, partial application and pipeline" (([1,2,3] |> List.map closure |> List.fold (fn a x -> a + x) 0) == 27);
-  points = ownedIdentity (Vec.fromList [P.point -2 3, P.point 4 -5]);
-  (length, points1) = Vec.len points;
-  ((x, y), points2) = Vec.at 0 points1;
+  points = ownedIdentity (Vector.Lin.fromList [P.point -2 3, P.point 4 -5]);
+  (length, points1) = Vector.Lin.len points;
+  ((x, y), points2) = Vector.Lin.get 0 points1;
   shifted = P.shift 1 2 points2;
-  coords = Vec.toList shifted;
-  n = expect "linear Vector (I32,I32): typed read, map and consuming conversion" (length == 2 and x == I32.trunc -2 and y == I32.trunc 3 and coords == [P.point -1 5, P.point 5 -3]);
-  vf = Vec.map (fn n -> F64.ofInt n + 0.5) (Vec.iota 3);
-  (last, vf2) = Vec.at 2 vf;
-  _ = Vec.free vf2;
+  coords = Vector.Lin.toList shifted;
+  n = expect "linear Vector (I32,I32): typed read, map and consuming conversion" (length == 2 and x == I32.truncN -2 and y == I32.truncN 3 and coords == [P.point -1 5, P.point 5 -3]);
+  vf = Vector.Lin.map (fn n -> F64.ofInt n + 0.5) (Vector.Lin.fromList [0,1,2]);
+  (last, vf2) = Vector.Lin.get 2 vf;
+  _ = Vector.Lin.free vf2;
   o = expect "type-changing vectors: Int to F64 with output layout" (last == 2.5);
-  emptyStats = P.stats (Vec.fromList Nil);
+  emptyStats = P.stats (Vector.Lin.fromList Nil);
   p = expect "empty point vector is valid" (emptyStats == (0,0,0));
   q = expect "point parser: success and malformed tuple refusal" (P.parse "-3,4" == Ok (P.point -3 4) and isError (P.parse "1,2,3"));
   jsonText = "[\"Grapher\\n\",[1,2],true]";

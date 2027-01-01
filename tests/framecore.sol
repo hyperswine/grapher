@@ -3,8 +3,8 @@
 # split or merge: prior spans are retained until the complete row is joined.
 S = use "support".
 J = use "std/jsondoc".
-Run = {lo : Int, hi : Int, sx : Int, sy : Int, n : Int}.
-Component = {prior : List (Int,Int), current : List (Int,Int), sx : Int, sy : Int, n : Int}.
+Run = Record {lo : Int, hi : Int, sx : Int, sy : Int, n : Int}.
+Component = Record {prior : List (Int,Int), current : List (Int,Int), sx : Int, sy : Int, n : Int}.
 
 flushRun start finish sx n y acc = if n == 0 then acc
   else {lo=start, hi=finish, sx=sx, sy=y*n, n=n} :: acc.

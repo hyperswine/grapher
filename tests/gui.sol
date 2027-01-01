@@ -15,9 +15,9 @@ waitLine log needle offset tries =
   text = readNow log;
   _ = S.check "desktop failure; see {log}" (not (S.hasAny
     ["PANIC","SIGSEGV","app forced stop","Application unavailable"] text));
-  if Str.contains needle (Str.slice text offset (Str.len text)) then
-    _ = print needle; Str.len text
-  else _ = sleepMs 100; waitLine log needle offset (tries - 1).
+  if String.contains needle (String.slice text offset (String.len text)) then
+    print needle >> String.len text
+  else sleepMs 100 >> waitLine log needle offset (tries - 1).
 
 event code value = S.need (Bytes.fromList
   (List.map (fn n -> 0) (List.range 1 16) + [1,0,code%256,code/256,value,0,0,0])).
